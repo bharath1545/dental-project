@@ -1,15 +1,15 @@
 # DentalSurface AI
 
-An academic prototype for **AI-Based Dental Surface Identification and Abnormality Detection**, developed for ECE at AJ Institute of Engineering and Technology. It demonstrates an end-to-end dental X-ray workflow with an adapter-based mock model until trained weights are ready.
+An academic prototype for **AI-Based Dental Surface Identification and Abnormality Detection**, developed for ECE at AJ Institute of Engineering and Technology. It runs two independent YOLO models: one detects dental findings and the other detects permanent teeth using FDI numbering. Finding centres are associated with the smallest containing tooth box; unmatched findings remain unassigned.
 
-> **Important:** Mock detections and findings are synthetic UI/demo output. This project is not a medical device and is not suitable for diagnosis. Every real result requires review by a qualified dental professional.
+> **Important:** Results and tooth associations are preliminary candidates, not diagnoses. Validation metrics are limited and every result requires review by a qualified dental professional. This project is not a medical device.
 
 ## Features
 
 - FastAPI API with upload validation, SQLite scan history, image variants, annotated PNG and PDF report.
 - Image enhancement pipeline: grayscale, CLAHE, denoising, normalization and model-size resize.
 - FDI permanent-tooth helpers and geometry-based mesial/distal mapping. Orientation assumes a standard panoramic view where patient right appears on the image left.
-- Identical detector and classifier interfaces for mock mode and future trained-model integration.
+- Separate YOLO disease and FDI models, per-image inference, bounding-box association and annotated PNG output.
 - Responsive React/TypeScript interface: upload, interactive annotated results, history, evaluation and methodology.
 - Uploaded data is re-encoded to PNG before local persistence to remove embedded EXIF metadata; original filenames are not used in storage paths.
 
@@ -18,7 +18,7 @@ An academic prototype for **AI-Based Dental Surface Identification and Abnormali
 - Python 3.11 (recommended; backend dependencies are declared in `backend/requirements.txt`)
 - Node.js 22.12+ (or 20.19+) and npm
 
-## Run locally (mock mode)
+## Run locally (trained models)
 
 Open two terminals from the project root.
 
@@ -29,26 +29,27 @@ cd backend
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-$env:MODEL_MODE = "mock"
 uvicorn app.main:app --reload
 ```
 
 The API is available at `http://127.0.0.1:8000`; interactive API documentation is at `http://127.0.0.1:8000/docs`.
 
-Optional: copy `backend/.env.example` to `backend/.env` and adjust configuration. Environment variables take precedence.
+The default model paths point to `fdi_best.pt` and `disease_best.pt` in the project root. Override them with `MODEL_PATH` and `DISEASE_MODEL_PATH` when storing weights elsewhere. Set `MODEL_MODE=mock` only to use synthetic demo detections.
 
-## Deploy as Vercel Services
+## Deployment
 
-The root `vercel.json` configures two services in one Vercel project:
+Deploy the Vite frontend to Vercel and deploy `backend/app.main:app` to a Python service that supports the Ultralytics/PyTorch dependencies. The inference service must have both model files available and be configured with:
 
-- `frontend` serves the Vite SPA at `/`.
-- `backend` serves the FastAPI endpoints at `/api/*`.
+- `MODEL_MODE=real`
+- `MODEL_PATH` set to the FDI model file
+- `DISEASE_MODEL_PATH` set to the disease model file
+- `CORS_ORIGINS` set to the Vercel site origin
 
-Import the repository into Vercel with the repository root as the project root. Vercel builds each service from its configured `root`. Keep the frontend API base URL unset so the browser uses same-origin `/api` requests routed by Vercel. No service binding is configured: the browser calls the public `/api/*` route, and neither server-side service makes a private call to the other.
+Set the Vercel environment variable `VITE_API_URL` to the public base URL of the Python service (without a trailing slash). Vercel serves only the frontend; the full YOLO inference pipeline does not run in Vercel serverless functions. The two weight files currently live in the local repository root and must also be made available to the deployed Python service through its image, mounted storage, or model storage.
 
-Set `MODEL_MODE=mock` in the Vercel project environment variables for the demo. Vercel's serverless filesystem is temporary and not shared between function instances. When `VERCEL=1`, this project defaults its SQLite database and uploaded images to `/tmp` so the backend can write during a demo, but scan history and images are **not durable** and may disappear or differ between requests. Do not use this deployment for real patient images. For persistent scans, add a managed database and durable object storage, then adapt the storage layer before relying on history or reports in production.
+The backend stores scan images and history on its configured filesystem/SQLite database. Hosted instances with ephemeral filesystems will not provide durable or shared history; configure managed database and object storage before relying on persistence. Do not use this prototype with real patient information.
 
-For local development with Vercel's service router, install the Vercel CLI and run `vercel dev` from the repository root. The existing separate-terminal workflow (`uvicorn` plus `npm run dev`) remains supported.
+For local development, the existing separate-terminal workflow (`uvicorn` plus `npm run dev`) remains supported.
 
 ### 2. Frontend
 
@@ -92,14 +93,13 @@ The interface includes the overview, upload, results, history, evaluation and ab
 
 Supported uploads are PNG/JPEG up to `MAX_UPLOAD_MB`. DICOM is not enabled in this prototype. The backend re-encodes images and stores no submitted filename or patient-identifying metadata. Scan results and images are persisted locally under `backend/data/` by default; deleting a scan removes its assets.
 
-## How to plug in the trained model
+## Model classes and validation
 
-1. Keep the public model contract unchanged: implement `ToothDetector.predict(image) -> list[ToothDetection]` and `FindingClassifier.predict(image, tooth) -> list[Finding]`.
-2. Place the trained YOLOv8-seg weights at the configured `MODEL_PATH` and install the compatible `ultralytics` version in the backend environment.
-3. Add a `class_map.json` mapping model class IDs to FDI tooth identifiers and finding labels. Complete the marked TODOs in `backend/app/services/detector_yolo.py` for model loading, class mapping, confidence filtering (`CONF_THRESHOLD`), and mask-to-polygon conversion.
-4. Implement the supported finding mapping in `backend/app/services/classifier_real.py`: `caries`, `deep_caries`, `periapical_lesion`, `impacted`, and `buccal_labial`. Keep the returned Pydantic `Finding` shape the same as the mock.
-5. Set `MODEL_MODE=real` before starting the API. The frontend and endpoints use the same schema; no client/API changes are needed.
-6. Validate on a held-out, clinically labelled dataset. Use `backend/scripts/evaluate.py <labelled_folder>` for FDI box labels stored beside each image in `.txt` files (`FDI x_center y_center width height`, normalized to `[0,1]`). Do not treat mock-mode scores as model performance.
+The disease model's class metadata maps to Impacted, Caries, Periapical Lesion and Deep Caries. The FDI model's 32 classes map to permanent teeth 11-18, 21-28, 31-38 and 41-48. Each model sees the same preprocessed X-ray; bounding boxes are converted back to original-image pixel coordinates. The annotated results show detected disease boxes, confidence scores and FDI numbers only for candidate tooth matches. Unmatched disease detections are shown as unassigned.
+
+The described association rule compares each disease-box centre with detected tooth boxes and selects the smallest containing box. It is a candidate match and must be clinically validated. Reported validation figures supplied with the models are disease precision 34.74%, recall 43.23%, mAP@50 37.93%; FDI precision 72.77%, recall 78.46%, mAP@50 82.05%. They are not guarantees for new scans.
+
+Validate against a held-out, clinically labelled dataset before use. `backend/scripts/evaluate.py <labelled_folder>` evaluates FDI bounding boxes stored beside each image as `.txt` files (`FDI x_center y_center width height`, normalized to `[0,1]`).
 
 The current surface mapper is geometry-based rather than model-based. Its orientation convention is appropriate for a standard panoramic display and may need a validated orientation transform for differently oriented input images.
 

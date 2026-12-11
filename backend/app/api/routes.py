@@ -15,6 +15,7 @@ from app.db import get_db
 from app.models import Scan
 from app.schemas import ScanListItem, ScanResult
 from app.services.annotator import annotate_image
+from app.services.association import associate_findings
 from app.services.classifier_mock import MockFindingClassifier
 from app.services.classifier_real import RealFindingClassifier
 from app.services.detector_mock import MockToothDetector
@@ -36,13 +37,6 @@ def _image_bytes(image: np.ndarray) -> bytes:
     return encoded.tobytes()
 
 
-def _make_pipeline():
-    settings = get_settings()
-    if settings.model_mode == "mock":
-        return MockToothDetector(), MockFindingClassifier()
-    return YoloToothDetector(), RealFindingClassifier()
-
-
 @router.post("/analyze", response_model=ScanResult, status_code=201)
 async def analyze(
     file: UploadFile = File(...),
@@ -52,6 +46,8 @@ async def analyze(
     settings = get_settings()
     if xray_type not in {"panoramic", "bitewing", "periapical"}:
         raise HTTPException(status_code=422, detail="xray_type must be panoramic, bitewing, or periapical.")
+    if settings.model_mode == "real" and xray_type != "panoramic":
+        raise HTTPException(status_code=422, detail="The trained models support panoramic X-rays only.")
     suffix = Path(file.filename or "").suffix.lower()
     if file.content_type not in SUPPORTED_TYPES or suffix not in {".png", ".jpg", ".jpeg"}:
         raise HTTPException(status_code=415, detail="Upload a PNG or JPEG X-ray image.")
@@ -68,9 +64,12 @@ async def analyze(
 
     original_height, original_width = decoded.shape[:2]
     processed = preprocess_image(decoded)
-    detector, classifier = _make_pipeline()
+    real_mode = settings.model_mode == "real"
+    detector = YoloToothDetector(settings) if real_mode else MockToothDetector()
+    classifier = RealFindingClassifier(settings) if real_mode else MockFindingClassifier()
     try:
         detections = detector.predict(processed.image)
+        disease_findings = classifier.predict(processed.image) if real_mode else []
     except (NotImplementedError, RuntimeError) as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     scale_x = original_width / processed.image.shape[1]
@@ -81,14 +80,33 @@ async def analyze(
         detection.bbox = (x * scale_x, y * scale_y, width * scale_x, height * scale_y)
         detection.polygon = [(px * scale_x, py * scale_y) for px, py in detection.polygon]
 
+    if real_mode:
+        for finding in disease_findings:
+            if finding.bbox is not None:
+                x, y, width, height = finding.bbox
+                finding.bbox = [x * scale_x, y * scale_y, width * scale_x, height * scale_y]
+            if finding.region_polygon is not None:
+                finding.region_polygon = [
+                    [point[0] * scale_x, point[1] * scale_y] for point in finding.region_polygon
+                ]
+        findings_by_detection, unassigned_findings = associate_findings(disease_findings, detections)
+    else:
+        findings_by_detection = []
+        unassigned_findings = []
+
     midline = infer_arch_midline(detections, original_width)
     teeth = []
     for index, detection in enumerate(detections, start=1):
         surface = map_surfaces(detection, midline)
-        try:
-            findings = classifier.predict(decoded, detection)
-        except (NotImplementedError, RuntimeError) as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
+        if real_mode:
+            findings = findings_by_detection[index - 1]
+            if not findings:
+                continue
+        else:
+            try:
+                findings = classifier.predict(decoded, detection)
+            except (NotImplementedError, RuntimeError) as exc:
+                raise HTTPException(status_code=503, detail=str(exc)) from exc
         teeth.append({
             "id": f"tooth-{index}",
             "fdi": detection.fdi,
@@ -105,6 +123,8 @@ async def analyze(
     for tooth in teeth:
         for finding in tooth["findings"]:
             counts[finding["type"]] = counts.get(finding["type"], 0) + 1
+    for finding in unassigned_findings:
+        counts[finding.type] = counts.get(finding.type, 0) + 1
     now = datetime.now(timezone.utc)
     scan_id = str(uuid.uuid4())
     settings.storage_dir.mkdir(parents=True, exist_ok=True)
@@ -130,10 +150,12 @@ async def analyze(
             "after_url": f"/api/scans/{scan_id}/image?variant=preprocessed",
         },
         teeth=teeth,
+        unassigned_findings=unassigned_findings,
         summary={
-            "teeth_detected": len(teeth),
+            "teeth_detected": len(detections),
             "teeth_with_findings": sum(bool(tooth["findings"]) for tooth in teeth),
             "counts_by_finding": counts,
+            "unassigned_findings": len(unassigned_findings),
         },
         disclaimer=DISCLAIMER,
     )

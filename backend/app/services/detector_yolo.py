@@ -1,29 +1,33 @@
-from pathlib import Path
-
 import numpy as np
 
-from app.config import get_settings
+from app.config import Settings, get_settings
 from app.services.detector_base import ToothDetection, ToothDetector
+from app.services.yolo_runtime import predict_boxes
+from app.utils.fdi import is_valid_fdi
 
 
 class YoloToothDetector(ToothDetector):
-    """Integration point for the trained YOLOv8-seg model."""
+    """Runs the trained FDI tooth detector."""
 
-    def __init__(self) -> None:
-        self.settings = get_settings()
-        self.model = None
-        # TODO: load ultralytics.YOLO(MODEL_PATH) once weights are available.
-        # TODO: map predicted class IDs to FDI using a class_map.json config file.
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings = settings or get_settings()
 
     def predict(self, image: np.ndarray) -> list[ToothDetection]:
-        if not Path(self.settings.model_path).is_file():
-            raise RuntimeError(f"Real detector weights were not found at {self.settings.model_path}")
-        if self.model is None:
+        detections = []
+        for label, confidence, (x1, y1, x2, y2) in predict_boxes(
+            str(self.settings.model_path), image, self.settings.conf_threshold
+        ):
             try:
-                from ultralytics import YOLO
-            except ImportError as exc:
-                raise RuntimeError("Install ultralytics to use MODEL_MODE=real.") from exc
-            self.model = YOLO(self.settings.model_path)
-        # TODO: apply CONF_THRESHOLD, run segmentation, map class IDs to FDI, and
-        # convert instance masks to polygons while preserving this adapter contract.
-        raise NotImplementedError("YOLO inference mapping is pending trained model integration.")
+                fdi = int(label)
+            except ValueError as exc:
+                raise RuntimeError(f"FDI model returned an invalid tooth class: {label}") from exc
+            if not is_valid_fdi(fdi):
+                raise RuntimeError(f"FDI model returned an invalid tooth number: {fdi}")
+            width, height = x2 - x1, y2 - y1
+            detections.append(ToothDetection(
+                fdi=fdi,
+                confidence=confidence,
+                bbox=(x1, y1, width, height),
+                polygon=[(x1, y1), (x2, y1), (x2, y2), (x1, y2)],
+            ))
+        return detections

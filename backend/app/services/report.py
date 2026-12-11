@@ -26,6 +26,8 @@ def create_pdf_report(result: ScanResult, annotated_path: str) -> bytes:
     for tooth in result.teeth:
         findings = ", ".join(f"{finding.type.replace('_', ' ')} ({finding.surface})" for finding in tooth.findings) or "No flagged finding"
         rows.append([str(tooth.fdi), tooth.tooth_name, f"{tooth.confidence:.0%}", findings])
+    for finding in result.unassigned_findings:
+        rows.append(["—", "Unassigned", "—", f"{finding.type.replace('_', ' ')} ({finding.confidence:.0%})"])
     table = Table(rows, repeatRows=1, colWidths=[45, 130, 75, 280])
     table.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#0e7490")),

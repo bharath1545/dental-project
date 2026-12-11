@@ -22,12 +22,21 @@ def _default_storage_dir() -> Path:
     return Path("./data/scans")
 
 
+def _default_fdi_model_path() -> Path:
+    return Path(__file__).resolve().parents[2] / "fdi_best.pt"
+
+
+def _default_disease_model_path() -> Path:
+    return Path(__file__).resolve().parents[2] / "disease_best.pt"
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_name: str = "DentalSurface AI"
-    model_mode: str = "mock"
-    model_path: str = "models/best.pt"
+    model_mode: str = "real"
+    model_path: Path = Field(default_factory=_default_fdi_model_path)
+    disease_model_path: Path = Field(default_factory=_default_disease_model_path)
     conf_threshold: float = Field(default=0.35, ge=0, le=1)
     max_upload_mb: int = Field(default=12, ge=1, le=100)
     database_url: str = Field(default_factory=_default_database_url)

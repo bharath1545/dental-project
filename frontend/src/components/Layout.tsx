@@ -33,7 +33,7 @@ export function Layout() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="privacy-card"><ShieldCheck size={18} /><div><strong>Privacy first</strong><span>Images stored locally</span></div></div>
+          <div className="privacy-card"><ShieldCheck size={18} /><div><strong>Privacy first</strong><span>Images stored on analysis server</span></div></div>
           <div className="profile"><div className="profile-avatar">AJ</div><div><strong>AJ Institute</strong><span>ECE · Capstone project</span></div><ChevronRight size={15} /></div>
         </div>
       </aside>

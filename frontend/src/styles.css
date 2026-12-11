@@ -200,9 +200,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .privacy-note { display: flex; gap: 9px; padding: 12px; border: 1px solid rgba(86,215,195,.17); border-radius: 9px; color: var(--teal); background: rgba(37,103,91,.08); }
 .privacy-note > svg { flex: 0 0 auto; }
 .privacy-note strong { color: #b9dcd5; font-size: 9px; }
-.privacy-note p, .mock-note p { margin: 5px 0 0; color: #8396a9; font-size: 8px; line-height: 1.6; }
-.mock-note { padding: 12px; border: 1px solid rgba(244,186,82,.18); border-radius: 9px; background: rgba(128,87,28,.055); }
-.mock-note .mock-badge { height: 20px; }
+.privacy-note p, .model-note p { margin: 5px 0 0; color: #8396a9; font-size: 8px; line-height: 1.6; }
+.model-note { padding: 12px; border: 1px solid rgba(244,186,82,.18); border-radius: 9px; background: rgba(128,87,28,.055); }
+.model-note .mock-badge { height: 20px; }
 .pipeline-progress { margin: 16px 0; padding: 13px 14px; border: 1px solid #294255; border-radius: 9px; background: rgba(14,32,49,.72); }
 .progress-title { display: flex; justify-content: space-between; color: #b9c9d6; font-size: 9px; }
 .progress-title span:first-child { display: flex; align-items: center; gap: 7px; }
@@ -257,7 +257,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .tooth-label rect { fill: rgba(5,20,31,.88); stroke: #6ddccc; stroke-width: 1; }
 .tooth-label text { fill: #baf7e9; font: 700 13px "Inter", sans-serif; text-anchor: middle; dominant-baseline: middle; }
 .surface-labels text { fill: #f2cc7a; font: 700 13px "Inter", sans-serif; paint-order: stroke; stroke: #13202a; stroke-width: 2.5px; text-anchor: middle; dominant-baseline: middle; }
-.finding-mark polygon, .finding-mark circle { fill: rgba(246,177,70,.3); stroke: #ffc252; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.finding-mark polygon, .finding-mark circle, .finding-mark rect { fill: rgba(246,177,70,.12); stroke: #ffc252; stroke-width: 2.2; vector-effect: non-scaling-stroke; }
+.tooth-mark .finding-mark rect, .tooth-mark:hover .finding-mark rect { fill: rgba(246,177,70,.12); stroke: #ffc252; }
+.finding-mark text { fill: #ffe0a0; font: 700 12px "Inter", sans-serif; paint-order: stroke; stroke: #17212b; stroke-width: 3px; }
 .stage-bottom { min-height: 39px; border-top: 1px solid #1c3045; border-bottom: 0; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; }
 .legend span { display: flex; align-items: center; gap: 5px; color: #8799ac; font-size: 8px; }
@@ -588,7 +590,9 @@ body {
 .aside-steps > div { color: #bac6d2; font-size: 12px; }
 .aside-steps > div span { font-size: 10px; }
 .privacy-note strong { font-size: 12px; }
-.privacy-note p, .mock-note p { color: #a8b7c5; font-size: 11px; line-height: 1.7; }
+.privacy-note p, .model-note p { color: #a8b7c5; font-size: 11px; line-height: 1.7; }
+.unassigned-findings { display: grid; gap: 6px; padding: 10px; border-top: 1px solid #293d51; color: #e4bd7a; font-size: 9px; }
+.unassigned-findings span { color: #bac6d2; }
 .progress-title { font-size: 12px; }
 .progress-steps > div { color: #9eafc0; font-size: 11px; }
 .progress-steps > div span { font-size: 9px; }

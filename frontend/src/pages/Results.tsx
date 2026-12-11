@@ -48,7 +48,7 @@ export function Results() {
       <section className="viewer-main">
         <div className="viewer-controls">
           <div className="toggle-group">
-            {[["Segmentation", segmentation, setSegmentation, Layers], ["FDI labels", labels, setLabels, ScanLine], ["Surfaces", surfaces, setSurfaces, Eye], ["Findings", findings, setFindings, TriangleAlert]].map(([label, value, setter, Icon]) => {
+            {[["Tooth boxes", segmentation, setSegmentation, Layers], ["FDI labels", labels, setLabels, ScanLine], ["Surfaces", surfaces, setSurfaces, Eye], ["Findings", findings, setFindings, TriangleAlert]].map(([label, value, setter, Icon]) => {
               const ToggleIcon = Icon as typeof Eye;
               return <button key={label as string} className={`view-toggle ${value ? "on" : ""}`} onClick={() => toggle(setter as (value: boolean) => void, value as boolean)}><ToggleIcon size={13} />{label as string}</button>;
             })}
@@ -70,8 +70,9 @@ export function Results() {
         </div>}
         <div className="tooth-list" role="list" aria-label="Detected teeth">
           {visibleTeeth.map((tooth) => <ToothRow key={tooth.id} tooth={tooth} active={selectedId === tooth.id} expanded={expanded === tooth.id} onClick={() => { setSelectedId(tooth.id); setExpanded(expanded === tooth.id ? null : tooth.id); }} />)}
-          {!visibleTeeth.length && <div className="no-teeth">No teeth match these filters.</div>}
+          {!visibleTeeth.length && !result.unassigned_findings.length && <div className="no-teeth">No findings match these filters.</div>}
         </div>
+        {result.unassigned_findings.length > 0 && <div className="unassigned-findings"><strong>{result.unassigned_findings.length} unassigned finding{result.unassigned_findings.length === 1 ? "" : "s"}</strong>{result.unassigned_findings.map((finding, index) => <span key={`${finding.type}-${index}`}>{humanize(finding.type)} · {Math.round(finding.confidence * 100)}% · no tooth match</span>)}</div>}
         <div className="panel-foot"><span><i className="confidence-dot" /> Confidence ≥ {Math.round(threshold * 100)}%</span><button className="text-link" onClick={() => { setFilter("all"); setThreshold(0.35); }}>Reset</button></div>
       </aside>
     </div>

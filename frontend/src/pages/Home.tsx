@@ -3,12 +3,12 @@ import { ArrowDownRight, ArrowRight, BadgeCheck, BrainCircuit, Eye, Layers3, Sca
 import { Link } from "react-router-dom";
 import { Disclaimer } from "../components/Disclaimer";
 
-const stages = ["Input", "Pre-process", "Detect", "Map surfaces", "Classify", "Present"];
+const stages = ["Input", "Pre-process", "Disease detect", "FDI detect", "Associate", "Present"];
 const answers = [
-  { icon: BadgeCheck, title: "Identity", text: "FDI numbering maps every visible tooth to a standard, auditable identifier." },
-  { icon: Layers3, title: "Surface", text: "A transparent arch-geometry rule identifies mesial and distal contact sides." },
-  { icon: BrainCircuit, title: "Finding", text: "Potential findings are grouped by type, surface, and model confidence." },
-  { icon: Eye, title: "Review", text: "Every result stays anchored to the original X-ray for clinical review." },
+  { icon: BadgeCheck, title: "FDI tooth", text: "A dedicated model detects permanent teeth and assigns FDI identifiers." },
+  { icon: Layers3, title: "Association", text: "Finding centres are matched to the smallest containing tooth box." },
+  { icon: BrainCircuit, title: "Finding", text: "A separate model detects abnormalities with class and confidence." },
+  { icon: Eye, title: "Review", text: "Candidate boxes and tooth matches stay anchored to the original X-ray." },
 ];
 
 export function Home() {
@@ -19,7 +19,7 @@ export function Home() {
         <h1>Make every tooth<br />a little more <span>understandable.</span></h1>
         <p className="hero-description">An interpretable AI-assisted workflow for dental surface identification and abnormality review on dental X-rays.</p>
         <div className="hero-actions"><Link className="button primary" to="/analyze"><Upload size={16} /> Start an analysis <ArrowRight size={16} /></Link><Link className="text-link" to="/about">Explore the methodology <ArrowDownRight size={15} /></Link></div>
-        <div className="hero-meta"><span><Shield size={14} /> Images stay on your machine</span><span><Sparkles size={14} /> Prototype · mock model</span></div>
+        <div className="hero-meta"><span><Shield size={14} /> Processed by configured backend</span><span><Sparkles size={14} /> Two trained YOLO models</span></div>
       </div>
       <div className="hero-art" aria-label="Illustration of interpreted teeth">
         <div className="art-glow" /><div className="art-grid" />

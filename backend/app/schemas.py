@@ -48,6 +48,7 @@ class Summary(BaseModel):
     teeth_detected: int
     teeth_with_findings: int
     counts_by_finding: dict[str, int]
+    unassigned_findings: int = 0
 
 
 class ScanResult(BaseModel):
@@ -57,6 +58,7 @@ class ScanResult(BaseModel):
     image: ImageInfo
     preprocessing: PreprocessingInfo
     teeth: list[ToothResult]
+    unassigned_findings: list[Finding] = Field(default_factory=list)
     summary: Summary
     disclaimer: str = "Preliminary diagnostic aid, not a replacement for clinical review."
 

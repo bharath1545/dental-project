@@ -33,7 +33,13 @@ export interface ScanResult {
   image: { width: number; height: number };
   preprocessing: { steps: string[]; before_url: string; after_url: string };
   teeth: Tooth[];
-  summary: { teeth_detected: number; teeth_with_findings: number; counts_by_finding: Record<string, number> };
+  unassigned_findings: Finding[];
+  summary: {
+    teeth_detected: number;
+    teeth_with_findings: number;
+    counts_by_finding: Record<string, number>;
+    unassigned_findings: number;
+  };
   disclaimer: string;
 }
 
